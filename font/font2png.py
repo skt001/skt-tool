@@ -97,6 +97,11 @@ MISSING_GLYPH_CHAR = "\u25A1"
 def has_glyph(font: ImageFont.FreeTypeFont, ch: str, cache: Dict[str, bool]) -> bool:
     if ch in cache:
         return cache[ch]
+    if ch == " ":
+        # Space has no ink by design, so the ink test below would call
+        # it missing and shift every later tile out of position.
+        cache[ch] = True
+        return True
     try:
         mask = font.getmask(ch)
         result = mask.getbbox() is not None

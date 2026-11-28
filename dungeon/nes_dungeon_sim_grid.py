@@ -404,6 +404,16 @@ NES-style implementation.""",
     parser.add_argument('--sim', action='store_true', help='Collect statistics across all 256 seeds')
     args = parser.parse_args()
 
+    # Clamp to what fits in a cell (rooms need a 1-tile margin), like the
+    # aabb version clamps to the map; out-of-range minimums would otherwise
+    # silently produce an empty dungeon.
+    cell_w = MAP_W // GRID_W
+    cell_h = MAP_H // GRID_H
+    args.minw = max(ROOM_MIN, min(args.minw, cell_w - 2))
+    args.minh = max(ROOM_MIN, min(args.minh, cell_h - 2))
+    args.maxw = max(args.minw, min(args.maxw, cell_w - 2))
+    args.maxh = max(args.minh, min(args.maxh, cell_h - 2))
+
     if args.sim:
         run_sim(args.minw, args.minh, args.maxw, args.maxh)
     else:

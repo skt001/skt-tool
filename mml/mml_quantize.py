@@ -81,9 +81,9 @@ STEP_OF = {2: 8, 4: 4, 8: 2, 16: 1}
 # Preprocessing
 # ─────────────────────────────────────────────────────────
 
-def preprocess(mml: str) -> Tuple[str, int]:
+def preprocess(mml: str) -> Tuple[str, Optional[int]]:
     mml = mml.upper()
-    resolution = 48
+    resolution = None
     m = re.search(r'(?:(?<=\s)|^)C(\d+)(?=\s|$)', mml)
     if m:
         resolution = int(m.group(1))
@@ -235,6 +235,27 @@ def count_steps(notes: List[Note]) -> int:
     return sum(STEP_OF[v] for _, v in notes)
 
 
+def timeline(notes: List[Note], ticks_per_step: Fraction) -> List[Tuple[Pitch, Fraction]]:
+    """Collapse notes into (pitch, total ticks) runs.
+
+    Simple and exact notes count steps in different units (16th notes vs
+    the GCD unit), so they cannot be compared as formatted strings; their
+    timelines in ticks can.
+    """
+    runs: List[Tuple[Pitch, Fraction]] = []
+    for pitch, val in notes:
+        ticks = STEP_OF[val] * ticks_per_step
+        if runs and runs[-1][0] == pitch:
+            runs[-1] = (pitch, runs[-1][1] + ticks)
+        else:
+            runs.append((pitch, ticks))
+    return runs
+
+
+def has_drift(r: dict) -> bool:
+    return timeline(r['simple_notes'], r['simple_tps']) != timeline(r['exact_notes'], r['exact_tps'])
+
+
 NOTE_SEMITONES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 def pitch_to_midi(pitch: Pitch) -> Optional[int]:
@@ -308,6 +329,12 @@ def pitch_range(events):
 # ─────────────────────────────────────────────────────────
 
 def simple_quantize(events: List[Tuple[Pitch, int]], resolution: int) -> List[Note]:
+    """Round each event's ticks to whole 16th-note steps.
+
+    Step rounding uses Python's round() (round-half-even / banker's
+    rounding), so an exact 0.5-step tie rounds to the nearest even step,
+    not always up.
+    """
     step_size = resolution / 16
     notes = []
     for pitch, ticks in events:
@@ -400,7 +427,7 @@ def convert_all(channel_entries: List[Tuple[str, str, int]], transpose: int = 0,
 
     for label, mml, res in channel_entries:
         cleaned, inline_res = preprocess(mml)
-        resolution = inline_res if inline_res != 48 else res
+        resolution = inline_res if inline_res is not None else res
         events = parse(cleaned, resolution)
         if transpose:
             events = transpose_events(events, transpose)
@@ -423,6 +450,8 @@ def convert_all(channel_entries: List[Tuple[str, str, int]], transpose: int = 0,
             'exact_notes':  exact_notes,
             'simple_steps': count_steps(simple_notes),
             'exact_steps':  count_steps(exact_notes),
+            'simple_tps':   Fraction(resolution, 16),
+            'exact_tps':    Fraction(unit),
             'lo':           lo,
             'hi':           hi,
         })
@@ -500,12 +529,15 @@ tokens), see the description at the top of this file.""",
     if args.judge:
         ok = True
         for r in results:
-            drift = format_output(r['simple_notes']) != format_output(r['exact_notes'])
+            drift = has_drift(r)
             label = f"{r['label']}  " if r['label'] else ""
             status = 'drift' if drift else 'ok'
             lo = r['lo'] or '-'
             hi = r['hi'] or '-'
-            print(f"{label}simple={r['simple_steps']}  exact={r['exact_steps']}  lo={lo}  hi={hi}  {status}")
+            # Show exact steps in the same 16th-note units as simple steps.
+            exact16 = r['exact_steps'] * r['exact_tps'] / r['simple_tps']
+            exact_disp = exact16.numerator if exact16.denominator == 1 else exact16
+            print(f"{label}simple={r['simple_steps']}  exact={exact_disp}  lo={lo}  hi={hi}  {status}")
             if drift:
                 ok = False
         sys.exit(0 if ok else 1)
@@ -529,7 +561,7 @@ tokens), see the description at the top of this file.""",
 
     # Default mode: validate drift before outputting simple.
     drifts = [r['label'] or '1' for r in results
-              if format_output(r['simple_notes']) != format_output(r['exact_notes'])]
+              if has_drift(r)]
 
     if drifts:
         print(f"LOSSY: simple and exact differ on channel(s): {', '.join(drifts)}.")

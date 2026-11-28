@@ -14,6 +14,8 @@ A collection of small, standalone Python utilities for NES development, fonts, a
 | [`dungeon/nes_dungeon_sim_aabb.py`](dungeon/nes_dungeon_sim_aabb.py) | NES-style dungeon generator using AABB room placement rejection. |
 | [`font/font2png.py`](font/font2png.py) | Generate an 8x8-tile PNG and optional text file from a font. |
 | [`mml/mml_quantize.py`](mml/mml_quantize.py) | Quantize and simplify MML to {2, 4, 8, 16} note values. |
+| [`password/passconv.py`](password/passconv.py) | Convert password CSV files between Apple and Google formats. |
+| [`password/passmerge.py`](password/passmerge.py) | Merge Apple / Google password CSV files, removing exact duplicates. |
 
 ## Requirements
 
@@ -31,6 +33,8 @@ python3 dungeon/nes_dungeon_sim_aabb.py 42
 python3 dungeon/nes_dungeon_sim_grid.py --sim
 python3 font/font2png.py font.ttf --subset -o out/
 python3 mml/mml_quantize.py song.mml --judge
+python3 password/passconv.py passwords.csv
+python3 password/passmerge.py a.csv b.csv > merged.csv
 ```
 
 For options and detailed usage, run any script with `-h`:

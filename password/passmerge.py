@@ -145,6 +145,7 @@ def main(argv: list[str]) -> int:
 
     # 正規化後に完全一致する重複を除去（最初の出現を残す）
     seen: set[tuple] = set()
+    kept_by_key: dict[tuple, dict] = {}
     unique: list[dict] = []
     dup_count = 0
     norm_dup_count = 0
@@ -153,13 +154,12 @@ def main(argv: list[str]) -> int:
         if key in seen:
             dup_count += 1
             raw = (r["name"], r["url"], r["username"], r["password"], r["note"])
-            kept = next(
-                k for k in unique if exact_key(k) == key
-            )
+            kept = kept_by_key[key]
             if raw != (kept["name"], kept["url"], kept["username"], kept["password"], kept["note"]):
                 norm_dup_count += 1
             continue
         seen.add(key)
+        kept_by_key[key] = r
         unique.append(r)
     if dup_count:
         print(

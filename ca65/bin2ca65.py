@@ -28,13 +28,15 @@ def bin_to_ca65(data: bytes, segment: str, label: str, cols: int = 16) -> str:
     lines.append(f"{label}:")
 
     total = len(data)
-    for i in range(0, total, cols):
-        if i % 256 == 0:
-            end = min(i + 255, total - 1)
-            lines.append(f"    ; offset {i:#06x}-{end:#06x}")
-        chunk = data[i:i + cols]
-        bytes_str = ", ".join(f"${b:02X}" for b in chunk)
-        lines.append(f"    .byte {bytes_str}")
+    for block in range(0, total, 256):
+        end = min(block + 255, total - 1)
+        lines.append(f"    ; offset {block:#06x}-{end:#06x}")
+        for i in range(block, min(block + 256, total), cols):
+            # Cap the chunk at the block end so the offset comment's range
+            # matches the bytes below it even when cols does not divide 256.
+            chunk = data[i:min(i + cols, block + 256)]
+            bytes_str = ", ".join(f"${b:02X}" for b in chunk)
+            lines.append(f"    .byte {bytes_str}")
 
     return "\n".join(lines)
 
