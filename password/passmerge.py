@@ -110,7 +110,9 @@ def canon_url(url: str) -> str:
     u = url.strip()
     m = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)(.*)$", u, re.DOTALL)
     if m:
-        return "%s://%s%s" % (m.group(1).lower(), m.group(2).lower(), m.group(3))
+        userinfo, separator, host = m.group(2).rpartition("@")
+        authority = f"{userinfo}@{host.lower()}" if separator else host.lower()
+        return "%s://%s%s" % (m.group(1).lower(), authority, m.group(3))
     return u
 
 

@@ -60,7 +60,7 @@ import os
 import re
 import sys
 import argparse
-from math import gcd
+from math import gcd, lcm
 from fractions import Fraction
 from functools import reduce
 from pathlib import Path
@@ -103,10 +103,10 @@ def preprocess(mml: str) -> Tuple[str, Optional[int]]:
 # Parse into (pitch, ticks)
 # ─────────────────────────────────────────────────────────
 
-def parse(mml: str, resolution: int) -> List[Tuple[Pitch, int]]:
+def parse(mml: str, resolution: int) -> List[Tuple[Pitch, Fraction]]:
     octave = 4
     default_length = 4
-    events: List[Tuple[Pitch, int]] = []
+    events: List[Tuple[Pitch, Fraction]] = []
     i, n = 0, len(mml)
 
     def skip():
@@ -136,7 +136,7 @@ def parse(mml: str, resolution: int) -> List[Tuple[Pitch, int]]:
         for _ in range(dots):
             cur /= 2
             t += cur
-        return int(t)
+        return t
 
     while i < n:
         skip()
@@ -235,21 +235,27 @@ def count_steps(notes: List[Note]) -> int:
     return sum(STEP_OF[v] for _, v in notes)
 
 
-def timeline(notes: List[Note], ticks_per_step: Fraction) -> List[Tuple[Pitch, Fraction]]:
-    """Collapse notes into (pitch, total ticks) runs.
+def timeline(notes: List[Note], duration_per_step: Fraction) -> List[Tuple[Pitch, Fraction]]:
+    """Collapse notes into (pitch, whole-note duration) runs.
 
     Simple and exact notes count steps in different units (16th notes vs
     the GCD unit), so they cannot be compared as formatted strings; their
-    timelines in ticks can.
+    timelines in whole-note units can.
     """
     runs: List[Tuple[Pitch, Fraction]] = []
     for pitch, val in notes:
-        ticks = STEP_OF[val] * ticks_per_step
+        duration = STEP_OF[val] * duration_per_step
         if runs and runs[-1][0] == pitch:
-            runs[-1] = (pitch, runs[-1][1] + ticks)
+            runs[-1] = (pitch, runs[-1][1] + duration)
         else:
-            runs.append((pitch, ticks))
+            runs.append((pitch, duration))
     return runs
+
+
+def fraction_gcd(values: List[Fraction]) -> Fraction:
+    denominator = reduce(lcm, (value.denominator for value in values))
+    numerators = (value.numerator * (denominator // value.denominator) for value in values)
+    return Fraction(reduce(gcd, numerators), denominator)
 
 
 def has_drift(r: dict) -> bool:
@@ -278,7 +284,7 @@ def midi_to_pitch(midi: int) -> Pitch:
     return (note_str, octave)
 
 
-def transpose_events(events: List[Tuple[Pitch, int]], semitones: int) -> List[Tuple[Pitch, int]]:
+def transpose_events(events: List[Tuple[Pitch, Fraction]], semitones: int) -> List[Tuple[Pitch, Fraction]]:
     if semitones == 0:
         return events
     result = []
@@ -297,7 +303,7 @@ MINOR_VARIANTS = {
     'melodic':  {4},         # E-
 }
 
-def to_minor_events(events: List[Tuple[Pitch, int]], variant: str) -> List[Tuple[Pitch, int]]:
+def to_minor_events(events: List[Tuple[Pitch, Fraction]], variant: str) -> List[Tuple[Pitch, Fraction]]:
     targets = MINOR_VARIANTS[variant]
     result = []
     for pitch, ticks in events:
@@ -328,29 +334,31 @@ def pitch_range(events):
 # Quantization
 # ─────────────────────────────────────────────────────────
 
-def simple_quantize(events: List[Tuple[Pitch, int]], resolution: int) -> List[Note]:
-    """Round each event's ticks to whole 16th-note steps.
+def simple_quantize(events: List[Tuple[Pitch, Fraction]]) -> List[Note]:
+    """Round each event duration to whole 16th-note steps.
 
     Step rounding uses Python's round() (round-half-even / banker's
     rounding), so an exact 0.5-step tie rounds to the nearest even step,
     not always up.
     """
-    step_size = resolution / 16
     notes = []
     for pitch, ticks in events:
-        steps = round(ticks / step_size)
+        steps = round(ticks * 16)
         if steps <= 0:
             continue
         notes.extend(decompose(steps, pitch))
     return merge_consecutive(notes)
 
 
-def exact_quantize(events: List[Tuple[Pitch, int]], unit: int) -> List[Note]:
+def exact_quantize(events: List[Tuple[Pitch, Fraction]], unit: Fraction) -> List[Note]:
     notes = []
     for pitch, ticks in events:
         if ticks <= 0:
             continue
-        notes.extend(decompose(ticks // unit, pitch))
+        steps = ticks / unit
+        if steps.denominator != 1:
+            raise ValueError("Exact duration is not divisible by the selected unit.")
+        notes.extend(decompose(steps.numerator, pitch))
     return merge_consecutive(notes)
 
 
@@ -421,27 +429,29 @@ def read_file(path: Path) -> Tuple[List[Tuple[str, str]], int]:
 # Conversion pipeline
 # ─────────────────────────────────────────────────────────
 
-def convert_all(channel_entries: List[Tuple[str, str, int]], transpose: int = 0, minor: str = None) -> Tuple[List[dict], int]:
+def convert_all(channel_entries: List[Tuple[str, str, int]], transpose: int = 0, minor: str = None) -> Tuple[List[dict], Fraction]:
     all_events = []
     parsed = []
 
     for label, mml, res in channel_entries:
         cleaned, inline_res = preprocess(mml)
         resolution = inline_res if inline_res is not None else res
-        events = parse(cleaned, resolution)
+        if resolution <= 0:
+            raise ValueError(f"Channel {label}: resolution must be greater than zero.")
+        events = [(pitch, ticks / resolution) for pitch, ticks in parse(cleaned, resolution)]
         if transpose:
             events = transpose_events(events, transpose)
         if minor:
             events = to_minor_events(events, minor)
-        parsed.append((label, events, resolution))
+        parsed.append((label, events))
         all_events.extend(events)
 
-    all_ticks = [t for _, t in all_events if t > 0]
-    unit = reduce(gcd, all_ticks) if all_ticks else 1
+    all_durations = [duration for _, duration in all_events if duration > 0]
+    unit = fraction_gcd(all_durations) if all_durations else Fraction(1)
 
     results = []
-    for label, events, resolution in parsed:
-        simple_notes = simple_quantize(events, resolution)
+    for label, events in parsed:
+        simple_notes = simple_quantize(events)
         exact_notes = exact_quantize(events, unit)
         lo, hi = pitch_range(events)
         results.append({
@@ -450,8 +460,8 @@ def convert_all(channel_entries: List[Tuple[str, str, int]], transpose: int = 0,
             'exact_notes':  exact_notes,
             'simple_steps': count_steps(simple_notes),
             'exact_steps':  count_steps(exact_notes),
-            'simple_tps':   Fraction(resolution, 16),
-            'exact_tps':    Fraction(unit),
+            'simple_tps':   Fraction(1, 16),
+            'exact_tps':    unit,
             'lo':           lo,
             'hi':           hi,
         })
@@ -516,7 +526,11 @@ tokens), see the description at the top of this file.""",
         sys.exit(1)
 
     channel_entries = [(lbl, mml, file_res) for lbl, mml in channel_entries_raw]
-    results, unit = convert_all(channel_entries, transpose=args.transpose, minor=args.minor)
+    try:
+        results, unit = convert_all(channel_entries, transpose=args.transpose, minor=args.minor)
+    except ValueError as e:
+        print(f"Error: Could not convert input ({e}).", file=sys.stderr)
+        sys.exit(1)
 
     # Apply --fill independently to the selected mode.
     if args.fill:

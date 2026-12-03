@@ -307,10 +307,10 @@ def place_stairs(grid, rng):
         return
     reachable = reachable_tiles(grid, up)
     # Sort by coordinates before choosing so the result does not depend on set iteration order.
-    candidates = sorted(p for p in reachable if grid[p[1]][p[0]] == TILE_FLOOR)
+    candidates = sorted(p for p in reachable if p != up and grid[p[1]][p[0]] == TILE_FLOOR)
+    grid[up[1]][up[0]] = TILE_STAIR_UP
     if candidates:
         down = candidates[rand_index(rng, len(candidates))]
-        grid[up[1]][up[0]] = TILE_STAIR_UP
         grid[down[1]][down[0]] = TILE_STAIR_DN
 
 
