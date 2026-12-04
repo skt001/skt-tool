@@ -1,6 +1,6 @@
 # skt-tool
 
-A collection of small, standalone Python utilities for NES development, fonts, and MML.
+A collection of small, standalone utilities for NES development, fonts, MML, and Windows CMD.
 
 [日本語版はこちら](README.ja.md)
 
@@ -16,10 +16,11 @@ A collection of small, standalone Python utilities for NES development, fonts, a
 | [`mml/mml_quantize.py`](mml/mml_quantize.py) | Quantize and simplify MML to {2, 4, 8, 16} note values. |
 | [`password/passconv.py`](password/passconv.py) | Convert password CSV files between Apple and Google formats. |
 | [`password/passmerge.py`](password/passmerge.py) | Merge Apple / Google password CSV files, removing exact duplicates. |
+| [`cmd/unixlikecmd.bat`](cmd/README.md) | Start Windows CMD with Unix-style aliases and paths for optional tools. |
 
 ## Requirements
 
-- Python 3.9 or later
+- Python 3.9 or later for the Python utilities
 - Pillow is required only by `font2png.py`. Install it with `python3 -m pip install pillow`, or run the script with [`uv`](https://docs.astral.sh/uv/) to resolve its inline dependency.
 
 ## Examples
@@ -44,6 +45,10 @@ python3 path/to/script.py -h
 ```
 
 The dungeon simulators use an NES-style random number generator built from 8-bit lookup tables. Seeds range from 0 to 255; `--sim` reports statistics for all 256 seeds.
+
+## Windows CMD
+
+On Windows, copy [`unixlikecmd.bat`](cmd/unixlikecmd.bat) to your desktop and double-click it to open CMD with Unix-style aliases. See the [CMD guide](cmd/README.md) for details and optional uv and Git setup.
 
 ## License
 

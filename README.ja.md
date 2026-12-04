@@ -1,6 +1,6 @@
 # skt-tool
 
-NES 開発、フォント、MML 用の小さな Python ツール集です。各スクリプトは単体で動作します。
+NES 開発、フォント、MML、Windows CMD 用の小さなツール集です。各スクリプトは単体で動作します。
 
 [English README](README.md)
 
@@ -16,10 +16,11 @@ NES 開発、フォント、MML 用の小さな Python ツール集です。各�
 | [`mml/mml_quantize.py`](mml/mml_quantize.py) | MML を {2, 4, 8, 16} 分音符に量子化・簡略化します。 |
 | [`password/passconv.py`](password/passconv.py) | Apple と Google のパスワード CSV を相互変換します。 |
 | [`password/passmerge.py`](password/passmerge.py) | Apple / Google のパスワード CSV をマージし、完全一致の重複を取り除きます。 |
+| [`cmd/unixlikecmd.bat`](cmd/README.ja.md) | Unix 風の別名とオプションツール用の PATH を設定して Windows CMD を起動します。 |
 
 ## 必要環境
 
-- Python 3.9 以上
+- Python ツールには Python 3.9 以上
 - `font2png.py` のみ Pillow が必要です。`python3 -m pip install pillow` で導入するか、[`uv`](https://docs.astral.sh/uv/) でスクリプトを実行すると、インライン依存関係が解決されます。
 
 ## 使用例
@@ -44,6 +45,10 @@ python3 path/to/script.py -h
 ```
 
 ダンジョンシミュレーターは 8bit の参照テーブルを使う NES 風の乱数生成器を使用します。シードは 0〜255 で、`--sim` を指定すると全 256 シードの統計を集計します。
+
+## Windows CMD
+
+Windows では [`unixlikecmd.bat`](cmd/unixlikecmd.bat) をデスクトップにコピーしてダブルクリックすると、Unix 風の別名を設定した CMD が起動します。詳しい使い方や uv・Git の任意の導入方法は [CMD の説明](cmd/README.ja.md)を参照してください。
 
 ## ライセンス
 
