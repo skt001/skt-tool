@@ -318,8 +318,13 @@ def to_minor_events(events: List[Tuple[Pitch, Fraction]], variant: str) -> List[
     return result
 
 
+def octave_prefix(octave: int) -> str:
+    # MML octaves are non-negative; spell negative ones with O0 plus '<'.
+    return f"O{octave}" if octave >= 0 else "O0" + "<" * (-octave)
+
+
 def pitch_label(pitch: Pitch) -> str:
-    return f"O{pitch[1]}{pitch[0]}"
+    return f"{octave_prefix(pitch[1])}{pitch[0]}"
 
 def pitch_range(events):
     pitches = [(pitch_to_midi(p), p) for p, _ in events if p[0] != "R"]
@@ -373,7 +378,7 @@ def format_output(notes: List[Note]) -> str:
             parts.append(f"R{val}")
         else:
             note_str, octave = pitch
-            parts.append(f"O{octave}{note_str}{val}")
+            parts.append(f"{octave_prefix(octave)}{note_str}{val}")
     return ' '.join(parts)
 
 
@@ -397,8 +402,18 @@ def read_file(path: Path) -> Tuple[List[Tuple[str, str]], int]:
     order: List[str] = []
     is_pmd = False
 
+    def strip_inline_comment(s: str) -> str:
+        # ';' and '//' start a comment here as well as at line start; without
+        # this, comment words containing A-G/R/O/L would be parsed as notes.
+        cut = len(s)
+        for marker in (';', '//'):
+            pos = s.find(marker)
+            if pos != -1:
+                cut = min(cut, pos)
+        return s[:cut]
+
     for line in lines:
-        s = line.rstrip()
+        s = strip_inline_comment(line.rstrip())
         stripped = s.lstrip()
         if not stripped or stripped.startswith(';') or stripped.startswith('//') or stripped.startswith('#'):
             continue
@@ -416,7 +431,7 @@ def read_file(path: Path) -> Tuple[List[Tuple[str, str]], int]:
 
     mml_lines = []
     for line in lines:
-        s = line.strip()
+        s = strip_inline_comment(line.strip())
         if not s or s.startswith(';') or s.startswith('//') or s.startswith('#'):
             continue
         if re.match(r'^[A-Z]:', s) or s.startswith('@') or s.startswith('!'):

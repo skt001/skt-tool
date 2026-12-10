@@ -39,19 +39,23 @@ GOOGLE_COLS = ["name", "url", "username", "password", "note"]
 
 def load(path: str) -> tuple[str, list[dict]]:
     """CSV を読み、正規化した dict のリストと形式名を返す。"""
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        if reader.fieldnames is None:
-            print("ヘッダーが読めませんでした: %s" % path, file=sys.stderr)
-            sys.exit(1)
-        header = [h.strip() for h in reader.fieldnames]
-        raw_rows = [
-            {
-                (k.strip().lstrip("\ufeff") if k else k): (v if v is not None else "")
-                for k, v in row.items()
-            }
-            for row in reader
-        ]
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f)
+            if reader.fieldnames is None:
+                print("ヘッダーが読めませんでした: %s" % path, file=sys.stderr)
+                sys.exit(1)
+            header = [h.strip() for h in reader.fieldnames]
+            raw_rows = [
+                {
+                    (k.strip().lstrip("\ufeff") if k else k): (v if v is not None else "")
+                    for k, v in row.items()
+                }
+                for row in reader
+            ]
+    except OSError as e:
+        print(f"Error: {path}: {e}", file=sys.stderr)
+        sys.exit(1)
     if "Title" in header and "OTPAuth" in header:
         rows = [
             {

@@ -33,19 +33,23 @@ def main(argv: list[str]) -> int:
         return 2
     otp_to_note = "--otp-to-note" in opts
 
-    with open(args[0], newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        if reader.fieldnames is None:
-            print("ヘッダーが読めませんでした", file=sys.stderr)
-            return 1
-        header = [h.strip() for h in reader.fieldnames]
-        rows = [
-            {
-                (k.strip().lstrip("\ufeff") if k else k): (v if v is not None else "")
-                for k, v in row.items()
-            }
-            for row in reader
-        ]
+    try:
+        with open(args[0], newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f)
+            if reader.fieldnames is None:
+                print("ヘッダーが読めませんでした", file=sys.stderr)
+                return 1
+            header = [h.strip() for h in reader.fieldnames]
+            rows = [
+                {
+                    (k.strip().lstrip("\ufeff") if k else k): (v if v is not None else "")
+                    for k, v in row.items()
+                }
+                for row in reader
+            ]
+    except OSError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
 
     if "Title" in header and "OTPAuth" in header:
         out_rows = []
